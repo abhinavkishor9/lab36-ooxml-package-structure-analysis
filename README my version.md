@@ -1,0 +1,442 @@
+# lab36-ooxml-package-structure-analysis
+## Overview
+### Introduction
+
+Microsoft Office documents such as DOCX, XLSX, and PPTX are based on the Office Open XML (OOXML) format. These documents are not simply single binary files containing text or spreadsheet data. They are structured packages containing multiple components, commonly stored within a ZIP archive.
+
+A DOCX document may contain XML files describing document content, formatting, metadata, relationships, and other features. Additional package components may include images, embedded objects, external references, and other content depending on the document.
+
+For security analysts, inspecting the internal package structure can reveal information that may not be obvious when viewing a document normally.
+
+### ZIP-Based Package Structure
+
+A modern DOCX document can be inspected as a ZIP archive.
+
+The archive may contain directories and files such as:
+
+```text
+[Content_Types].xml
+_rels/
+docProps/
+word/
+```
+
+The package structure provides a starting point for understanding what components are present.
+
+The file extension alone should not be relied upon to determine file type. Analysts can use file identification, signature inspection, archive listing, and integrity checks to establish the format and inspect its contents.
+
+### Important OOXML Components
+
+#### `[Content_Types].xml`
+
+This file describes content types associated with package parts.
+
+It contains default declarations for extensions and override declarations for specific package parts.
+
+Analysts can inspect these declarations to understand how package components are identified and to look for content types associated with features such as macros or embedded content.
+
+#### `_rels/.rels`
+
+The root relationship file connects the package root to important components, including the main document and document properties.
+
+It helps analysts understand how the package is organized and how major components are referenced.
+
+#### `word/document.xml`
+
+This file contains the main Word document content.
+
+It includes XML elements representing paragraphs, text, hyperlinks, sections, and other document structures.
+
+Text can be recovered from the XML without opening the document in Microsoft Word.
+
+#### `word/_rels/document.xml.rels`
+
+This relationship file contains references associated with the main document.
+
+Relationships may point to internal package components or external resources.
+
+External relationships are particularly relevant during security triage because they may reference resources outside the document package.
+
+#### `docProps/core.xml`
+
+Core document properties may contain information such as:
+
+- Title
+- Creator
+- Subject
+- Description
+- Created or modified timestamps, when present
+
+These properties can provide context but should not be treated as independently verified information.
+
+#### `docProps/app.xml`
+
+Extended application properties may contain application-related information, such as the application name and other document properties.
+
+### Relationships and External References
+
+OOXML uses relationship files to connect package components.
+
+A relationship may reference a component inside the package or an external resource.
+
+An external relationship may be represented using:
+
+```xml
+TargetMode="External"
+```
+
+Analysts should examine:
+
+- Relationship type
+- Target
+- Target mode
+- Relationship identifier
+- Referencing document component
+
+A URL found in an XML file is not automatically a suspicious external link. XML namespace declarations and relationship type identifiers may themselves contain URLs.
+
+Relationship context is necessary for accurate interpretation.
+
+### Macro-Related Components
+
+Office documents may contain macro-related components depending on their format and content.
+
+Analysts may check for:
+
+- VBA project files
+- VBA-related filenames
+- Macro-enabled content types
+- VBA relationship indicators
+- Other macro-associated package components
+
+The absence of matching files or strings during a search does not prove that a document is universally safe. Findings must be limited to the package and checks examined.
+
+### Embedded Objects
+
+Office documents may contain embedded objects, including OLE-related components.
+
+During static analysis, analysts may inspect:
+
+- Embedded-object directories
+- `.bin` files
+- OLE-related filenames
+- Relationship definitions
+- References to embedded content
+
+Embedded objects should be identified and analyzed separately when present.
+
+### Media Components
+
+Documents may include media such as images.
+
+Analysts can inventory media files, identify their file types, calculate hashes, and conduct additional static analysis when appropriate.
+
+Media inventory can also help establish whether a package contains unexpected components.
+
+### Metadata Analysis
+
+Document metadata can help provide investigative context.
+
+However, metadata may be manually modified, generated by software, or inherited from templates. It should not be treated as proof of identity, authorship, or document provenance without supporting evidence.
+
+### XML Well-Formedness
+
+XML well-formedness checks help identify malformed XML syntax.
+
+A tool such as `xmllint` can validate that XML files are syntactically well-formed.
+
+Well-formed XML does not necessarily mean:
+
+- The document is fully OOXML schema-compliant.
+- The document will render correctly in Office applications.
+- The document is safe.
+- The document contains no malicious content.
+
+Validation results should be reported according to the scope of the checks performed.
+
+### Static Analysis Workflow
+
+A structured Office document triage workflow may include:
+
+1. Record sample provenance.
+2. Preserve the original sample.
+3. Create a working copy.
+4. Verify hashes.
+5. Identify the file format.
+6. Inspect the file signature.
+7. Test archive integrity.
+8. List package components.
+9. Extract the package into a controlled directory.
+10. Inspect content types.
+11. Inspect root and document relationships.
+12. Recover document text.
+13. Inspect metadata.
+14. Search for external relationships.
+15. Check macro-related indicators.
+16. Check embedded objects.
+17. Inventory media and non-XML components.
+18. Validate XML well-formedness.
+19. Hash extracted components.
+20. Document findings and limitations.
+
+### Security Analyst Perspective
+
+OOXML package analysis is useful for document triage because it allows analysts to inspect the internal structure of Office files without relying exclusively on the rendered document.
+
+The package can reveal external relationships, embedded content, metadata, and other components that may require further investigation.
+
+The presence of a feature is not automatically proof of malicious activity. Analysts must interpret findings in context and distinguish confirmed observations from assumptions.
+
+### Conclusion
+
+OOXML package analysis provides a practical method for examining Office documents during security investigations.
+
+By inspecting ZIP structure, XML content, relationships, metadata, external references, macro indicators, embedded objects, and media, analysts can develop a structured understanding of a document's contents while preserving evidence and clearly documenting the limitations of static analysis.
+
+This lab focuses on static analysis of an Office Open XML (OOXML) document by examining the internal structure of a synthetic Microsoft Word document (`.docx`).
+
+The sample was created locally as a benign test fixture and packaged as a ZIP-based OOXML document. The investigation examined the document's package components, XML files, relationship definitions, document content, metadata, external references, and indicators associated with macros or embedded objects.
+
+The objective was to understand how an Office document is structured internally and how analysts can inspect its components without opening or executing the document in a desktop Office application.
+
+## Lab Objectives
+
+### Primary Objective
+
+Perform static analysis of a synthetic Microsoft Word OOXML document to understand its internal package structure, identify relevant document components, inspect relationships and metadata, and document findings using a structured evidence-based workflow.
+
+### Technical Objectives
+
+- Establish a controlled workspace for Office document analysis.
+- Generate and identify a synthetic DOCX test fixture.
+- Understand the ZIP-based structure of OOXML documents.
+- Preserve an original sample and create a separate working copy.
+- Verify file integrity using SHA256.
+- Inspect file signatures and archive integrity.
+- Inventory package components.
+- Extract the DOCX package for inspection.
+- Analyze `[Content_Types].xml`.
+- Examine root package relationships.
+- Examine document-level relationships.
+- Recover readable text from document XML.
+- Inspect document metadata and application properties.
+- Identify external relationships and hyperlink targets.
+- Check for macro-related indicators.
+- Check for embedded objects and OLE-related components.
+- Inventory media files and non-XML components.
+- Validate XML well-formedness.
+- Hash extracted package components.
+- Preserve findings and evidence in structured directories.
+
+### Analytical Objectives
+
+- Distinguish package structure from rendered document content.
+- Understand the role of OOXML relationship files.
+- Interpret external relationship indicators in context.
+- Avoid treating metadata as independently verified attribution.
+- Avoid interpreting the absence of indicators as proof of safety.
+- Distinguish XML well-formedness from full OOXML compliance.
+- Separate confirmed observations, interpretations, unknowns, and conclusions.
+- Document limitations associated with static analysis.
+
+### Documentation Objectives
+
+- Record sample provenance and analysis methodology.
+- Maintain an evidence inventory.
+- Document troubleshooting and workflow errors.
+- Produce an investigation report.
+- Create a timeline of analysis activities.
+- Record conclusions without overstating the findings.
+
+### Expected Outcome
+
+Upon completion, the analyst should be able to perform basic static triage of a DOCX/OOXML package, inspect its internal XML components and relationships, identify relevant document features, preserve evidence, and produce a technically accurate investigation summary.
+
+## Lab Scenario
+
+### Scenario
+
+A security analyst receives a Microsoft Word document for preliminary inspection as part of a document-security triage exercise. Before opening the file in a desktop Office application, the analyst is expected to examine its internal structure and identify components that may be relevant to a security investigation.
+
+The objective is to understand the document's package composition, inspect its XML content, review relationships, identify external references, examine metadata, and check for macro-related or embedded-object indicators.
+
+For this exercise, a synthetic DOCX sample is created locally to simulate the document intake process. The fixture contains basic document content, package relationships, synthetic metadata, and an intentionally included external hyperlink. The sample is designed for static analysis and is not intended to represent a real malicious document.
+
+### Analyst Task
+
+The analyst must preserve the original sample, create a working copy, and verify file integrity before conducting the examination.
+
+The document should then be identified, inspected as a ZIP-based package, and extracted into a controlled analysis directory. The analyst must examine the package structure, content-type declarations, root relationships, document relationships, main document XML, and document properties.
+
+The investigation should also include checks for external relationships, macro-related indicators, embedded objects, media components, and unexpected non-XML files. XML well-formedness should be validated, and hashes of the extracted components should be recorded where appropriate.
+
+### Expected Deliverables
+
+The analyst is expected to produce:
+
+- Sample provenance documentation.
+- Original and working-copy integrity verification.
+- File identification and signature evidence.
+- ZIP integrity results.
+- Package inventory.
+- Extracted package structure.
+- XML and relationship analysis artifacts.
+- Metadata findings.
+- External-reference findings.
+- Macro and embedded-object check results.
+- Extracted component hashes.
+- Evidence inventory.
+- Investigation report.
+- Troubleshooting notes and analysis timeline.
+
+### Investigation Boundaries
+
+The sample is synthetic and benign by design. The analysis is limited to static inspection of the package.
+
+The external hyperlink is included intentionally and is not accessed during the lab. No document execution or dynamic analysis is performed.
+
+The analyst must not interpret the presence of an external relationship as proof of maliciousness or treat the absence of macro-related indicators as proof that a document is safe.
+
+### Expected Conclusion
+
+The analyst should be able to explain the internal structure of the examined OOXML document, describe its components and relationships, identify the external hyperlink, summarize metadata, and report the results of the macro, embedded-object, media, and XML checks.
+
+The final assessment should clearly distinguish confirmed observations from conclusions and acknowledge the limitations of the static analysis performed.
+
+## Environment
+
+| Component | Details |
+|---|---|
+| Operating System | Ubuntu 24.04.5 LTS (WSL) |
+| Analysis Type | Static analysis |
+| Sample Type | Synthetic benign OOXML test fixture |
+| Sample Format | Microsoft Word DOCX |
+| Archive Utilities | zip, unzip |
+| File Identification | file |
+| XML Inspection | xmllint |
+| Hashing | sha256sum |
+| Execution | Not performed |
+
+## Sample Information
+
+| Attribute | Value |
+|---|---|
+| Sample Name | `ooxml-lab-sample.docx` |
+| Sample Type | Synthetic benign test fixture |
+| Creation Method | Locally generated XML files packaged using ZIP |
+| File Format | Microsoft Word OOXML |
+| External Relationship | `https://example.com/` |
+| Execution Status | Not executed |
+| Analysis Method | Static analysis |
+
+### SHA256
+
+```text
+08bdb30404bb30422d46768caf69d3210b235aeb7ddd33734e6125ca9abba48d
+```
+
+The original and working-copy SHA256 hashes matched during verification.
+
+## Analysis Performed
+
+### 1. Sample Identification
+
+- Identified the sample using `file`.
+- Confirmed that the document was recognized as Microsoft Word 2007+.
+- Examined the initial bytes of the file.
+- Confirmed the ZIP signature.
+- Tested archive integrity using `unzip -t`.
+
+### 2. Package Structure Inspection
+
+- Listed the package contents.
+- Examined ZIP archive details.
+- Extracted the package into a controlled directory.
+- Created an inventory of extracted components.
+
+### 3. XML Analysis
+
+Inspected the following components:
+
+- `[Content_Types].xml`
+- `_rels/.rels`
+- `word/document.xml`
+- `word/_rels/document.xml.rels`
+- `docProps/core.xml`
+- `docProps/app.xml`
+
+### 4. Relationship Analysis
+
+Reviewed package-level relationships and document-level relationships.
+
+The document contained an external hyperlink relationship pointing to:
+
+```text
+https://example.com/
+```
+
+The relationship was explicitly marked with:
+
+```xml
+TargetMode="External"
+```
+
+### 5. Document Content Analysis
+
+Recovered readable text from the document XML and inspected hyperlink references.
+
+### 6. Metadata Analysis
+
+Reviewed:
+
+- Document title
+- Creator
+- Subject
+- Description
+- Application property
+
+### 7. Macro and Embedded-Object Checks
+
+Checked for:
+
+- VBA-related file names
+- `vbaProject` indicators
+- Macro-enabled content type indicators
+- Embedded object directories
+- OLE-related components
+- `.bin` files
+- Media files
+- Non-XML package components
+
+### 8. XML Well-Formedness
+
+All six extracted XML/relationship files were checked using `xmllint --noout`.
+
+No XML well-formedness errors were reported.
+
+## Key Findings
+
+- The sample was identified as a Microsoft Word OOXML document.
+- The document was stored as a ZIP-based package.
+- ZIP integrity testing completed without errors.
+- The package contained six XML or relationship files.
+- The main document content was readable from `word/document.xml`.
+- The package contained a single external hyperlink relationship to `https://example.com/`.
+- The external relationship was intentional and part of the synthetic sample.
+- Document metadata contained synthetic lab-related values.
+- No VBA-related files or indicators were identified during the performed checks.
+- No embedded-object directories or `.bin` files were identified.
+- No media files were identified.
+- All extracted XML and relationship files passed well-formedness checks.
+
+## Important Limitations
+
+- The sample was synthetic and created specifically for this lab.
+- No dynamic execution was performed.
+- XML well-formedness does not establish complete OOXML schema compliance.
+- The absence of identified macro or embedded-object indicators is limited to the checks performed.
+- The external hyperlink was not accessed.
+- Metadata values were controlled by the sample-generation process.
+- The analysis does not establish how Microsoft Word or another Office application would render the document.
+- Findings from a synthetic sample cannot be generalized to real-world malicious Office documents.
+
